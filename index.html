@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>CMU QPA Calculator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Source+Code+Pro:wght@400;500&display=swap">
+<style>
+/* Layout: one plain column. Title with a string of lights, cumulative QPA, then each semester as its own rounded bubble. */
+:root {
+  --bg: #fcfcfa;
+  --bubble: #ffffff;
+  --fg: #161616;
+  --muted: #6b6b6b;
+  --line: #d6d5cf;
+  --head: #f1f0ec;
+  --accent: #9e1b32;
+  --pine: #2f6b45;
+  --gold: #d2a224;
+  --blue: #3b6fb3;
+  --wire: #4a5a4c;
+  --warn-bg: #fff3c4;
+  --warn-fg: #6b5200;
+  --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "Source Code Pro", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151514; --bubble: #1d1d1b; --fg: #e8e6e1; --muted: #9a9892; --line: #383734; --head: #252422;
+    --accent: #e0687c; --pine: #6cb489; --gold: #e6bf4f; --blue: #7aa6e6; --wire: #77867a;
+    --warn-bg: #3a3112; --warn-fg: #ecd27a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151514; --bubble: #1d1d1b; --fg: #e8e6e1; --muted: #9a9892; --line: #383734; --head: #252422;
+  --accent: #e0687c; --pine: #6cb489; --gold: #e6bf4f; --blue: #7aa6e6; --wire: #77867a;
+  --warn-bg: #3a3112; --warn-fg: #ecd27a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 28px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+h1 { font-size: 28px; font-weight: 600; margin: 0; line-height: 1.2; }
+.save { font-size: 13px; color: var(--muted); font-style: italic; }
+.save[data-s="local"] { color: var(--warn-fg); }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* string of lights */
+.lights { display: block; width: 100%; height: auto; margin: 4px 0 18px; }
+.lights path { fill: none; stroke: var(--wire); stroke-width: 1.2; }
+.lights .cap { fill: var(--wire); }
+.lights .b1 { fill: var(--accent); } .lights .b2 { fill: var(--pine); } .lights .b3 { fill: var(--gold); } .lights .b4 { fill: var(--blue); }
+@media (prefers-reduced-motion: no-preference) {
+  .lights ellipse { animation: twinkle 3.2s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+}
+
+.cumulative { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 6px; }
+.cumulative .label { font-size: 18px; }
+.cumulative b { font-family: var(--font-mono); font-size: 34px; color: var(--accent); font-weight: 500; line-height: 1.1; }
+.facts { font-size: 14px; color: var(--muted); margin: 0 0 24px; }
+.facts b { font-family: var(--font-mono); color: var(--fg); font-weight: 500; }
+
+select, input { font: inherit; font-size: 15px; color: var(--fg); background: var(--bubble); border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; min-width: 0; }
+select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button { font: inherit; font-size: 14px; color: var(--fg); background: var(--head); border: 1px solid var(--line); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.go { border-color: var(--pine); color: var(--pine); background: transparent; }
+button.go:hover { background: var(--head); }
+
+.terms { display: flex; flex-direction: column; gap: 16px; }
+.term { background: var(--bubble); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 14px; }
+.term.now { border-color: var(--pine); }
+.term-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.term-head h2 { font-size: 20px; font-weight: 600; margin: 0; line-height: 1.25; }
+.term-head h2 .yr { font-weight: 400; color: var(--muted); font-size: 16px; }
+.term-head h2 .nowtag { display: block; font-weight: 400; font-style: italic; color: var(--pine); font-size: 14px; }
+.term-qpa { text-align: right; flex-shrink: 0; }
+.term-qpa b { font-family: var(--font-mono); font-size: 24px; font-weight: 500; display: block; line-height: 1.1; }
+.term-qpa b.none { color: var(--muted); }
+.term-qpa span { font-size: 13px; color: var(--muted); }
+
+.tablewrap { overflow-x: auto; margin-top: 10px; }
+table.courses { border-collapse: collapse; width: 100%; font-size: 15px; }
+.courses th, .courses td { border-bottom: 1px solid var(--line); padding: 2px 4px; text-align: left; vertical-align: middle; }
+.courses th { font-weight: 600; font-size: 13px; color: var(--muted); }
+.courses th.r { text-align: right; }
+.courses td input, .courses td select { width: 100%; border-color: transparent; background: transparent; }
+.courses td input:hover, .courses td select:hover { border-color: var(--line); }
+.courses td input.units { font-family: var(--font-mono); text-align: right; }
+.courses td select { font-family: var(--font-mono); }
+.courses col.c-units { width: 80px; }
+.courses col.c-grade { width: 110px; }
+.courses col.c-del { width: 72px; }
+.courses tr.bad td { background: var(--warn-bg); }
+.link { background: transparent; border: 0; color: var(--muted); font-size: 13px; text-decoration: underline; padding: 2px 4px; }
+.link:hover { color: var(--accent); }
+.link.armed { color: var(--accent); font-weight: 600; }
+.none-yet { color: var(--muted); font-style: italic; margin: 8px 0 0; }
+.term-foot { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.adder { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.first { border: 1px dashed var(--line); border-radius: 16px; padding: 18px 16px; }
+.first p { margin: 0 0 10px; }
+.first input { width: 90px; font-family: var(--font-mono); }
+
+.orphan { background: var(--warn-bg); color: var(--warn-fg); padding: 8px 12px; font-size: 14px; margin-bottom: 16px; border-radius: 10px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0 16px; }
+.notes { font-size: 14px; color: var(--muted); }
+.notes code { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+@media (max-width: 480px) {
+  .courses col.c-units { width: 58px; }
+  .courses col.c-grade { width: 84px; }
+  .courses col.c-del { width: 58px; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>CMU QPA Calculator</h1>
+    <span class="save" id="save" data-s="local">Saved in this browser.</span>
+  </header>
+  <svg class="lights" id="lights" viewBox="0 0 728 40" aria-hidden="true"></svg>
+
+  <p class="cumulative"><span class="label">Cumulative QPA</span> <b id="cumQpa">—</b></p>
+  <p class="facts"><b id="factUnits">0</b> factorable units · <b id="totUnits">0</b> total units · <b id="courseCount">0</b> courses</p>
+
+  <div id="orphan" class="orphan" hidden></div>
+  <div class="terms" id="terms"></div>
+  <div class="adder" id="adder"></div>
+
+  <hr>
+  <p class="notes">
+    QPA = sum of (units × grade points) ÷ factorable units. A = 4, B = 3, C = 2, D = 1, R = 0.
+    <code>P</code>, <code>N</code>, <code>W</code>, <code>I</code>, <code>AU</code> and "in progress" aren't factored in; P and in-progress units still count toward total units.
+    Rows missing units or a grade are highlighted and skipped until they're filled in.
+  </p>
+</div>
+
+<script>
+(() => {
+  const GRADES = [
+    { v: "A", pts: 4 }, { v: "B", pts: 3 }, { v: "C", pts: 2 }, { v: "D", pts: 1 }, { v: "R", pts: 0 },
+    { v: "P", pts: null, credit: true }, { v: "N", pts: null, credit: false }, { v: "W", pts: null, credit: false },
+    { v: "I", pts: null, credit: false }, { v: "AU", pts: null, credit: false }, { v: "IP", label: "in progress", pts: null, credit: true },
+  ];
+  const GRADE = Object.fromEntries(GRADES.map(g => [g.v, g]));
+  const ORDER = { spring: 0, summer: 1, fall: 2 };
+  const NAME = { spring: "Spring", summer: "Summer", fall: "Fall" };
+  const LS_KEY = "cmu-qpa-v1";
+  const $ = id => document.getElementById(id);
+
+  // ---------- string of lights ----------
+  (function drawLights() {
+    const svg = $("lights"), W = 728, n = 13, step = W / n;
+    let d = "M0,6", bulbs = "";
+    for (let i = 0; i < n; i++) {
+      const x0 = i * step, x1 = x0 + step, mid = x0 + step / 2;
+      d += ` Q${mid},22 ${x1},6`;
+      const cls = "b" + ((i % 4) + 1);
+      bulbs += `<rect class="cap" x="${mid - 2.5}" y="13" width="5" height="4" rx="1"/>` +
+               `<ellipse class="${cls}" cx="${mid}" cy="23" rx="4.5" ry="6.5" style="animation-delay:${(i * 0.53) % 3.2}s"/>`;
+    }
+    svg.innerHTML = `<path d="${d}"/>` + bulbs;
+  })();
+
+  // ---------- state ----------
+  const keyOf = s => `${s.year}-${s.season}`;
+  const cmp = (a, b) => a.year !== b.year ? a.year - b.year : ORDER[a.season] - ORDER[b.season];
+  const seasonOf = m => m >= 8 ? "fall" : (m <= 5 ? "spring" : "summer");
+
+  // Older saves used a start/graduation range; turn that into a semester list.
+  function migrate(raw) {
+    const s = Object.assign({ semesters: null, terms: {} }, raw || {});
+    if (!Array.isArray(s.semesters)) {
+      const list = [];
+      if (raw && raw.startYear) {
+        let y = +raw.startYear, se = seasonOf(+raw.startMonth || 8);
+        const end = { year: +raw.gradYear, season: seasonOf(+raw.gradMonth || 5) };
+        if (!raw.summers && se === "summer") se = "fall";
+        let guard = 0;
+        while (cmp({ year: y, season: se }, end) <= 0 && guard++ < 60) {
+          if (se !== "summer" || raw.summers) list.push({ season: se, year: y });
+          if (se === "spring") se = "summer"; else if (se === "summer") se = "fall"; else { se = "spring"; y++; }
+        }
+      }
+      for (const k of Object.keys(s.terms || {})) {
+        const [y, se] = k.split("-");
+        if (s.terms[k]?.length && !list.some(t => keyOf(t) === k)) list.push({ season: se, year: +y });
+      }
+      s.semesters = list.sort(cmp);
+    }
+    return { semesters: s.semesters.map(t => ({ season: t.season, year: +t.year })).sort(cmp), terms: s.terms || {} };
+  }
+
+  let state = migrate(null);
+  try { const raw = localStorage.getItem(LS_KEY); if (raw) state = migrate(JSON.parse(raw)); } catch (e) {}
+  let dirty = false;
+
+  // ---------- calculations ----------
+  function courseOk(c) { return c.grade && GRADE[c.grade] && c.units !== "" && c.units != null && !isNaN(+c.units) && +c.units >= 0; }
+  function tally(courses) {
+    let qp = 0, fu = 0, tu = 0;
+    for (const c of courses) {
+      if (!courseOk(c)) continue;
+      const g = GRADE[c.grade], u = +c.units;
+      if (g.pts != null) { qp += g.pts * u; fu += u; tu += u; }
+      else if (g.credit) tu += u;
+    }
+    return { qp, fu, tu, qpa: fu > 0 ? qp / fu : null };
+  }
+  const fmt = q => q == null ? "—" : (Math.round(q * 100 + 1e-9) / 100).toFixed(2);
+  const fmtU = u => (Math.round(u * 10) / 10).toString();
+  const acadYear = t => t.season === "fall" ? t.year : t.year - 1;
+
+  // ---------- persistence ----------
+  let ref = null, saveTimer = null, chain = Promise.resolve();
+  function setStatus(s, t) { $("save").dataset.s = s; $("save").textContent = t; }
+  function persist() {
+    dirty = true;
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+    if (!ref) return;
+    setStatus("saving", "Saving…");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const body = JSON.parse(JSON.stringify(state));
+      chain = chain.then(() => ref.set(body)).then(
+        () => setStatus("cloud", "Saved to your account."),
+        () => setStatus("local", "Only saved in this browser.")
+      );
+    }, 700);
+  }
+
+  // ---------- rendering ----------
+  const termsEl = $("terms");
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  function currentKey() { const d = new Date(); return `${d.getFullYear()}-${seasonOf(d.getMonth() + 1)}`; }
+
+  function addSemester(season, year) {
+    const t = { season, year: +year };
+    if (state.semesters.some(s => keyOf(s) === keyOf(t))) return;
+    state.semesters.push(t); state.semesters.sort(cmp);
+    persist(); render();
+  }
+
+  function render() {
+    termsEl.innerHTML = "";
+    const first = state.semesters[0];
+    const nowKey = currentKey();
+    for (const t of state.semesters) {
+      const key = keyOf(t);
+      const sec = document.createElement("section");
+      sec.className = "term" + (key === nowKey ? " now" : "");
+      sec.dataset.key = key;
+      sec.innerHTML = `
+        <div class="term-head">
+          <h2></h2>
+          <div class="term-qpa"><b></b><span></span></div>
+        </div>
+        <div class="rows"></div>
+        <div class="term-foot">
+          <button type="button" class="add">Add course</button>
+          <button type="button" class="link rm">remove semester</button>
+        </div>`;
+      const h2 = sec.querySelector("h2");
+      const y = acadYear(t) - acadYear(first) + 1;
+      h2.append(`${NAME[t.season]} ${t.year} `);
+      const yr = document.createElement("span"); yr.className = "yr";
+      yr.textContent = t.season === "summer" ? `(summer after year ${y})` : `(year ${y})`;
+      h2.appendChild(yr);
+      if (key === nowKey) { const n = document.createElement("span"); n.className = "nowtag"; n.textContent = "this semester"; h2.appendChild(n); }
+
+      sec.querySelector(".add").addEventListener("click", () => {
+        (state.terms[key] ||= []).push({ id: uid(), name: "", units: "", grade: "" });
+        persist(); renderRows(sec, key, true); updateStats();
+      });
+      const rm = sec.querySelector(".rm");
+      let armed = false;
+      rm.addEventListener("click", () => {
+        const n = (state.terms[key] || []).length;
+        if (n && !armed) {
+          armed = true; rm.classList.add("armed");
+          rm.textContent = `remove ${NAME[t.season]} ${t.year} and its ${n} course${n > 1 ? "s" : ""}?`;
+          setTimeout(() => { if (rm.isConnected) { armed = false; rm.classList.remove("armed"); rm.textContent = "remove semester"; } }, 4000);
+          return;
+        }
+        state.semesters = state.semesters.filter(s => keyOf(s) !== key);
+        delete state.terms[key];
+        persist(); render();
+      });
+      termsEl.appendChild(sec);
+      renderRows(sec, key, false);
+    }
+    renderAdder();
+    updateStats();
+  }
+
+  function renderAdder() {
+    const el = $("adder");
+    el.innerHTML = "";
+    el.className = "adder";
+    const last = state.semesters[state.semesters.length - 1];
+    if (!last) {
+      el.classList.add("first");
+      const season = document.createElement("select"); season.id = "firstSeason"; season.setAttribute("aria-label", "Season");
+      for (const s of ["fall", "spring", "summer"]) { const o = document.createElement("option"); o.value = s; o.textContent = NAME[s]; season.appendChild(o); }
+      season.value = "fall";
+      const year = document.createElement("input"); year.type = "number"; year.id = "firstYear"; year.min = "1990"; year.max = "2100";
+      year.value = String(new Date().getFullYear() - (new Date().getMonth() < 7 ? 1 : 0)); year.setAttribute("aria-label", "Year");
+      const go = document.createElement("button"); go.type = "button"; go.className = "go"; go.textContent = "Add semester";
+      const submit = () => { const y = parseInt(year.value, 10); if (y >= 1990 && y <= 2100) addSemester(season.value, y); else year.focus(); };
+      go.addEventListener("click", submit);
+      year.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+      el.append(season, year, go);
+      return;
+    }
+    const next = last.season === "fall" ? [{ season: "spring", year: last.year + 1 }]
+      : last.season === "spring" ? [{ season: "summer", year: last.year }, { season: "fall", year: last.year }]
+      : [{ season: "fall", year: last.year }];
+    for (const t of next) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "go";
+      b.textContent = `Add ${NAME[t.season]} ${t.year}`;
+      b.addEventListener("click", () => addSemester(t.season, t.year));
+      el.appendChild(b);
+    }
+  }
+
+  function renderRows(sec, key, focusLast) {
+    const rowsEl = sec.querySelector(".rows");
+    rowsEl.innerHTML = "";
+    const list = state.terms[key] || [];
+    if (!list.length) {
+      const p = document.createElement("p"); p.className = "none-yet"; p.textContent = "No courses yet.";
+      rowsEl.appendChild(p); return;
+    }
+    const wrap = document.createElement("div"); wrap.className = "tablewrap";
+    const table = document.createElement("table"); table.className = "courses";
+    table.innerHTML = '<colgroup><col><col class="c-units"><col class="c-grade"><col class="c-del"></colgroup><thead><tr><th>Course</th><th class="r">Units</th><th>Grade</th><th></th></tr></thead>';
+    const tbody = document.createElement("tbody");
+    list.forEach((c, i) => {
+      const tr = document.createElement("tr");
+      const name = document.createElement("input");
+      name.type = "text"; name.placeholder = "optional"; name.value = c.name || ""; name.id = `n-${c.id}`; name.setAttribute("aria-label", "Course name");
+      const units = document.createElement("input");
+      units.type = "number"; units.min = "0"; units.step = "any"; units.inputMode = "decimal"; units.className = "units";
+      units.value = c.units ?? ""; units.id = `u-${c.id}`; units.setAttribute("aria-label", "Units");
+      const grade = document.createElement("select"); grade.id = `g-${c.id}`; grade.setAttribute("aria-label", "Letter grade");
+      const ph = document.createElement("option"); ph.value = ""; ph.textContent = "–"; grade.appendChild(ph);
+      for (const g of GRADES) { const o = document.createElement("option"); o.value = g.v; o.textContent = g.label || g.v; grade.appendChild(o); }
+      grade.value = c.grade || "";
+      const del = document.createElement("button"); del.type = "button"; del.className = "link"; del.textContent = "remove"; del.setAttribute("aria-label", "Remove course");
+      const mark = () => tr.classList.toggle("bad", !courseOk(c));
+      name.addEventListener("input", e => {
+        // 15112 -> 15-112 (only a leading run of exactly five digits; skipped while deleting)
+        const v = name.value;
+        if (!(e.inputType || "").startsWith("delete") && /^\d{5}(?!\d)/.test(v)) {
+          const pos = name.selectionStart;
+          name.value = v.slice(0, 2) + "-" + v.slice(2);
+          if (pos != null) { const p = pos >= 2 ? pos + 1 : pos; name.setSelectionRange(p, p); }
+        }
+        c.name = name.value; persist();
+      });
+      units.addEventListener("input", () => { c.units = units.value; mark(); persist(); updateStats(); });
+      grade.addEventListener("change", () => { c.grade = grade.value; mark(); persist(); updateStats(); });
+      del.addEventListener("click", () => { list.splice(list.indexOf(c), 1); if (!list.length) delete state.terms[key]; persist(); renderRows(sec, key, false); updateStats(); });
+      for (const el of [name, units, grade, del]) { const td = document.createElement("td"); td.appendChild(el); tr.appendChild(td); }
+      const isNew = focusLast && i === list.length - 1;
+      if (!courseOk(c) && !isNew) tr.classList.add("bad");
+      tbody.appendChild(tr);
+      if (isNew) { units.addEventListener("blur", mark, { once: true }); grade.addEventListener("blur", mark, { once: true }); setTimeout(() => name.focus(), 0); }
+    });
+    table.appendChild(tbody); wrap.appendChild(table); rowsEl.appendChild(wrap);
+  }
+
+  function updateStats() {
+    let all = [];
+    for (const t of state.semesters) {
+      const key = keyOf(t);
+      const list = state.terms[key] || [];
+      const s = tally(list);
+      all = all.concat(list);
+      const cum = tally(all);
+      const sec = termsEl.querySelector(`[data-key="${key}"]`);
+      if (!sec) continue;
+      const b = sec.querySelector(".term-qpa b");
+      b.textContent = fmt(s.qpa); b.classList.toggle("none", s.qpa == null);
+      sec.querySelector(".term-qpa span").textContent = list.length
+        ? `${fmtU(s.tu)} units${cum.qpa != null ? ` · cum. ${fmt(cum.qpa)}` : ""}` : "";
+    }
+    const c = tally(all);
+    $("cumQpa").textContent = fmt(c.qpa);
+    $("factUnits").textContent = fmtU(c.fu);
+    $("totUnits").textContent = fmtU(c.tu);
+    $("courseCount").textContent = all.length;
+
+    const keys = new Set(state.semesters.map(keyOf));
+    const hidden = Object.entries(state.terms).filter(([k, v]) => !keys.has(k) && v.length);
+    const o = $("orphan");
+    if (hidden.length) {
+      for (const [k] of hidden) { const [y, se] = k.split("-"); state.semesters.push({ season: se, year: +y }); }
+      state.semesters.sort(cmp); render();
+    } else o.hidden = true;
+  }
+
+  render();
+
+  // ---------- account sync (per-person, private) ----------
+  (async () => {
+    if (!window.claude?.use) return;
+    try {
+      const [user, db] = await Promise.all([claude.use("user"), claude.use("db")]);
+      if (!user || !db) return;
+      const id = await user.id();
+      if (!id) return;
+      const r = db.doc(`data/users/${id}/qpa`);
+      const snap = await Promise.race([r.get(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))]);
+      ref = r;
+      if (snap.exists && !dirty) {
+        state = migrate(JSON.parse(JSON.stringify(snap.data())));
+        try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+        render();
+        setStatus("cloud", "Saved to your account.");
+      } else if (dirty || state.semesters.length) {
+        persist();
+      } else {
+        setStatus("cloud", "Changes save to your account.");
+      }
+    } catch (e) {
+      ref = null;
+      setStatus("local", "Only saved in this browser.");
+    }
+  })();
+})();
+</script>
+
+</body>
+</html>
